@@ -48,7 +48,7 @@ template <std::size_t NDIM> class Optimization {
     // input
     void give_initial_orbitals(std::vector<SavedFct<NDIM>> fr_core_orbs, std::vector<SavedFct<NDIM>> act_orbs);
     void give_rdm_and_rotate_orbitals(Numpy2D& one_rdms, Numpy4D& two_rdms);
-    void give_rdm_hcb(Numpy2D& one_rdms, Numpy2D& two_rdms);
+    void give_rdm_hcb_and_order_orbitals(Numpy2D& one_rdms, Numpy2D& two_rdms);
 
     // output
     nb::tuple get_effective_hamiltonian(); // returns (core_energy + nuclear repulsion, h_eff_one_body, h_eff_two_body)
@@ -72,6 +72,7 @@ template <std::size_t NDIM> class Optimization {
     std::vector<Function<double, NDIM>> get_all_active_orbital_updates_hcb(std::vector<int> orbital_indicies_for_update);
     std::vector<Function<double, NDIM>> get_all_core_orbital_updates(); // Core refinement
     void rotate_orbitals_back();
+    void restore_hcb_orbital_order();
 
     bool refine_core = false;
 
@@ -92,6 +93,9 @@ template <std::size_t NDIM> class Optimization {
     std::vector<Function<double, NDIM>> active_orbs;
     int core_dim;
     int as_dim;
+
+    // Maps each original active-orbital index to its sorted index.
+    std::vector<std::size_t> original_orbital_order;
 
     // RDMs
     madness::Tensor<double> ActiveSpaceRotationMatrix;

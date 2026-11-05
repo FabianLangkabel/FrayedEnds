@@ -178,7 +178,8 @@ nb::class_<Integrals_open_shell<2>>(m, "Integrals_open_shell_2D")
         .def("get_numerical_parameters", &Optimization<3>::get_numerical_parameters)
         .def("give_initial_orbitals", &Optimization<3>::give_initial_orbitals)
         .def("give_rdm_and_rotate_orbitals", &Optimization<3>::give_rdm_and_rotate_orbitals)
-        .def("give_rdm_hcb", &Optimization<3>::give_rdm_hcb)
+        .def("give_rdm_hcb_and_order_orbitals", &Optimization<3>::give_rdm_hcb_and_order_orbitals)
+        .def("restore_hcb_orbital_order", &Optimization<3>::restore_hcb_orbital_order)
         .def("give_potential_and_repulsion", &Optimization<3>::give_potential_and_repulsion)
         .def("calculate_all_integrals", &Optimization<3>::calculate_all_integrals, nb::arg("update_aa") = true)
         .def("calculate_energies", &Optimization<3>::calculate_energies)
@@ -190,9 +191,9 @@ nb::class_<Integrals_open_shell<2>>(m, "Integrals_open_shell_2D")
         .def("calculate_lagrange_multiplier_element_as_core",
              &Optimization<3>::calculate_lagrange_multiplier_element_as_core)
         .def("calculate_lagrange_multiplier_hcb_element_as_as",
-             &Optimization<3>::calculate_lagrange_multiplier_element_as_as)
+             &Optimization<3>::calculate_lagrange_multiplier_hcb_element_as_as)
         .def("calculate_lagrange_multiplier_hcb_element_as_core",
-             &Optimization<3>::calculate_lagrange_multiplier_element_as_core)
+             &Optimization<3>::calculate_lagrange_multiplier_hcb_element_as_core)
         .def("optimize_orbitals", &Optimization<3>::optimize_orbitals)
         .def("get_all_active_orbital_updates", &Optimization<3>::get_all_active_orbital_updates)
         .def("get_all_active_orbital_updates_hcb", &Optimization<3>::get_all_active_orbital_updates_hcb)
@@ -208,7 +209,8 @@ nb::class_<Integrals_open_shell<2>>(m, "Integrals_open_shell_2D")
         .def("get_numerical_parameters", &Optimization<2>::get_numerical_parameters)
         .def("give_initial_orbitals", &Optimization<2>::give_initial_orbitals)
         .def("give_rdm_and_rotate_orbitals", &Optimization<2>::give_rdm_and_rotate_orbitals)
-        .def("give_rdm_hcb", &Optimization<2>::give_rdm_hcb)
+        .def("give_rdm_hcb_and_order_orbitals", &Optimization<2>::give_rdm_hcb_and_order_orbitals)
+        .def("restore_hcb_orbital_order", &Optimization<2>::restore_hcb_orbital_order)
         .def("give_potential_and_repulsion", &Optimization<2>::give_potential_and_repulsion)
         .def("calculate_all_integrals", &Optimization<2>::calculate_all_integrals, nb::arg("update_aa") = true)
         .def("calculate_energies", &Optimization<2>::calculate_energies)
@@ -219,9 +221,9 @@ nb::class_<Integrals_open_shell<2>>(m, "Integrals_open_shell_2D")
              &Optimization<2>::calculate_lagrange_multiplier_element_as_as)
         .def("calculate_lagrange_multiplier_element_as_core",
              &Optimization<2>::calculate_lagrange_multiplier_element_as_core)
-        .def("calculate_lagrange_multiplier_element_as_as",
+        .def("calculate_lagrange_multiplier_hcb_element_as_as",
              &Optimization<2>::calculate_lagrange_multiplier_hcb_element_as_as)
-        .def("calculate_lagrange_multiplier_element_as_core",
+        .def("calculate_lagrange_multiplier_hcb_element_as_core",
              &Optimization<2>::calculate_lagrange_multiplier_hcb_element_as_core)
         .def("optimize_orbitals", &Optimization<2>::optimize_orbitals)
         .def("get_all_active_orbital_updates", &Optimization<2>::get_all_active_orbital_updates)

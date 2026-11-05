@@ -1,6 +1,8 @@
 #pragma once
 
 #include <cstddef>
+#include <algorithm>
+#include <vector>
 #include <madness/mra/mra.h>
 #include <madness/mra/vmra.h>
 #include <nanobind/ndarray.h>
@@ -54,6 +56,27 @@ namespace refinement_utils {
                         T(i, j, k, l) = arr(i, j, k, l);
 
         return T;
+    }
+
+    inline void permute_orbital_indices(
+        madness::Tensor<double>& tensor,
+        const std::vector<std::size_t>& order)
+    {
+        const auto n = order.size();
+        auto original = madness::copy(tensor);
+        if (tensor.ndim() == 2) {
+            for (std::size_t i = 0; i < n; ++i)
+                for (std::size_t j = 0; j < n; ++j)
+                    tensor(i,j) = original(order[i],order[j]);
+        } else if (tensor.ndim() == 4) {
+            for (std::size_t i = 0; i < n; ++i)
+                for (std::size_t j = 0; j < n; ++j)
+                    for (std::size_t k = 0; k < n; ++k)
+                        for (std::size_t l = 0; l < n; ++l)
+                            tensor(i,j,k,l) = original(order[i],order[j],order[k],order[l]);
+        } else {
+            throw std::invalid_argument("Orbital permutation requires a rank-2 or rank-4 tensor");
+        }
     }
 
     inline void sort_eigenpairs_descending(

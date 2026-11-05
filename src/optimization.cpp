@@ -25,6 +25,7 @@ Optimization<NDIM>::~Optimization() {
     Vnuc.clear();
     frozen_occ_orbs.clear();
     active_orbs.clear();
+    original_orbital_order.clear();
     orbs_kl.clear();
     coul_orbs_mn.clear();
     orbs_aa.clear();
@@ -44,6 +45,7 @@ template <std::size_t NDIM> void Optimization<NDIM>::give_initial_orbitals(std::
 
     frozen_occ_orbs.clear();
     active_orbs.clear();
+    original_orbital_order.clear();
     orbs_kl.clear();
     coul_orbs_mn.clear();
     orbs_aa.clear();
@@ -91,7 +93,7 @@ void Optimization<NDIM>::give_rdm_and_rotate_orbitals(Numpy2D& one_rdms, Numpy4D
 }
 
 template <std::size_t NDIM>
-void Optimization<NDIM>::give_rdm_hcb(Numpy2D& one_rdms, Numpy2D& two_rdms) {
+void Optimization<NDIM>::give_rdm_hcb_and_order_orbitals(Numpy2D& one_rdms, Numpy2D& two_rdms) {
     auto start_time = std::chrono::high_resolution_clock::now();
 
     //****************************************
@@ -99,6 +101,24 @@ void Optimization<NDIM>::give_rdm_hcb(Numpy2D& one_rdms, Numpy2D& two_rdms) {
     //****************************************
     as_one_rdm = refinement_utils::to_madness(one_rdms);
     as_two_rdm = refinement_utils::to_madness(two_rdms);
+
+    //****************************************
+    // Sort Active Space Orbitals
+    //****************************************
+    std::vector<std::size_t> order(as_dim);
+    for (std::size_t i = 0; i < order.size(); ++i) order[i] = i;
+    std::stable_sort(order.begin(), order.end(), [&](std::size_t i, std::size_t j) {
+        return as_one_rdm(i, i) > as_one_rdm(j, j);
+    });
+    original_orbital_order.resize(as_dim);
+    auto sorted_orbs = active_orbs;
+    for (std::size_t i = 0; i < order.size(); ++i) {
+        original_orbital_order[order[i]] = i;
+        sorted_orbs[i] = active_orbs[order[i]];
+    }
+    active_orbs = std::move(sorted_orbs);
+    refinement_utils::permute_orbital_indices(as_one_rdm, order);
+    refinement_utils::permute_orbital_indices(as_two_rdm, order);
 
     auto end_time = std::chrono::high_resolution_clock::now();
     auto duration = std::chrono::duration_cast<std::chrono::seconds>(end_time - start_time);
@@ -321,7 +341,7 @@ double Optimization<NDIM>::calculate_lagrange_multiplier_hcb_element_as_core(int
     for (int k = 0; k < as_dim; k++) {
         element += as_one_rdm(k,i) * core_as_integrals_two_body_akln(z,k,k,i);
         if (k != i) {
-            element += as_two_rdm(k,i) * (2 * core_as_integrals_two_body_akln(z,i,k,k) - core_as_integrals_two_body_akln(z,k,i,k));
+            element += as_two_rdm(k,i) * (2 * core_as_integrals_two_body_akln(z,k,i,k) - core_as_integrals_two_body_akln(z,i,k,k));
         }
     }
 
@@ -541,7 +561,6 @@ bool Optimization<NDIM>::optimize_orbitals(double optimization_thresh, double NO
         // Update LagrangeMultiplier
         if (use_hcb){
             calculate_lagrange_multiplier_hcb();
-            print(LagrangeMultiplier_AS_AS);
         } else {
             calculate_lagrange_multiplier();
         }
@@ -1014,6 +1033,21 @@ std::vector<Function<double, NDIM>> Optimization<NDIM>::get_all_core_orbital_upd
               << " seconds" << std::endl;
 
     return AllOrbitalUpdates;
+}
+
+template <std::size_t NDIM>
+void Optimization<NDIM>::restore_hcb_orbital_order() {
+    if (original_orbital_order.empty()) return;
+    auto restored_orbs = active_orbs;
+    for (std::size_t i = 0; i < original_orbital_order.size(); ++i)
+        restored_orbs[i] = active_orbs[original_orbital_order[i]];
+    active_orbs = std::move(restored_orbs);
+    refinement_utils::permute_orbital_indices(as_one_rdm, original_orbital_order);
+    refinement_utils::permute_orbital_indices(as_two_rdm, original_orbital_order);
+    refinement_utils::permute_orbital_indices(as_integrals_one_body, original_orbital_order);
+    refinement_utils::permute_orbital_indices(effective_integrals_one_body, original_orbital_order);
+    refinement_utils::permute_orbital_indices(as_integrals_two_body, original_orbital_order);
+    original_orbital_order.clear();
 }
 
 template <std::size_t NDIM>
