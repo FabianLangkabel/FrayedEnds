@@ -5,6 +5,7 @@ import numpy as np
 from pyscf.gto import M
 from scipy.constants import physical_constants
 from tequila import Molecule
+from pathlib import Path
 
 from ._frayedends_impl import MolecularGeometry as MolecularGeometryImpl
 from .integrals import Integrals
@@ -36,6 +37,13 @@ class MolecularGeometry:
 
         self.impl = MolecularGeometryImpl(units)
         if geometry is not None:
+
+            geometry_path = Path(geometry).expanduser()
+            if geometry_path.suffix.lower() == ".xyz":
+                if not geometry_path.is_file():
+                    raise FileNotFoundError(f"XYZ geometry file not found: {geometry_path}")
+                geometry, _comment = self.read_xyz_from_file(geometry_path)
+
             geometry = geometry.lower()
             geometry = geometry.strip()
             # Replace tabs with spaces
@@ -81,6 +89,26 @@ class MolecularGeometry:
                     f"{atomic_symbols[i]} {coords_in_bohr[i][0]} {coords_in_bohr[i][1]} {coords_in_bohr[i][2]}\n"
                 )
             return (geom_str, "bohr")
+
+    @staticmethod  
+    def read_xyz_from_file(filename):
+        """Read XYZ filetype for molecular structures
+        https://en.wikipedia.org/wiki/XYZ_file_format
+        Units of the geometry in the file have to be equal to self.units, default for self.units is angstrom.
+
+        Parameters
+        ----------
+        filename of the .xyz file
+
+        """
+        with open(filename, "r") as file:
+            content = file.readlines()
+            natoms = int(content[0])
+            comment = str(content[1]).strip("\n")
+            coord = ""
+            for i in range(natoms):
+                coord += content[2 + i]
+            return coord, comment
 
     def molecular_potential_derivative(self, madworld, atom: int, axis: int):
         # calculates \delta V_nuc / \delta R_{atom, axis} and returns it as a SavedFct3D

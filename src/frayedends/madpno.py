@@ -2,6 +2,7 @@ import glob
 import os
 
 import numpy
+from pathlib import Path
 
 from ._frayedends_impl import PNOInterface
 from .madworld import get_function_info, redirect_output
@@ -56,9 +57,20 @@ class MadPNO:
             n_act_pairs = n_act_e / 2
             maxrank = int(numpy.ceil((n_orbitals - n_hf_orbs) / n_act_pairs))
 
-        # check if geometry is given as a file
-        # if not write the file
-        if not os.path.exists(geometry):
+        # if geometry is .xyz file or coordinate string
+        # create a MADNESS-format molecule file
+        geometry_path = Path(geometry).expanduser()
+        if geometry_path.suffix.lower() == ".xyz":
+            if not geometry_path.is_file():
+                raise FileNotFoundError(f"XYZ geometry file not found: {geometry_path}")
+
+            xyz_mol = MolecularGeometry(geometry_path, units=units, silent=True)
+            geometry, _ = xyz_mol.get_geometry_string()
+            self.create_molecule_file(geometry=geometry)
+            geometry = "molecule"
+        elif geometry_path.is_file():
+            geometry = str(geometry_path)
+        else:
             self.create_molecule_file(geometry=geometry)
             geometry = "molecule"
 
