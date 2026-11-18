@@ -54,18 +54,27 @@ nanobind_add_module(
   src/main.cpp
   src/optimization.cpp
   src/functionsaver.hpp
-  src/pno_interface.hpp
+  src/pno_interface.cpp
   src/sum_of_gaussians.hpp
   src/integrals.cpp
   src/madness_process.cpp
   src/pyfuncfactory.hpp
   src/eigensolver.cpp
   src/nwchem_converter.cpp
+  src/hartree_fock.cpp
   src/moleculargeometry.cpp
   src/coulomboperator_nd.hpp
   src/open_shell/integrals_open_shell.cpp
   src/open_shell/optimization_open_shell.cpp
   src/open_shell/nwchem_converter_open_shell.cpp
+)
+
+nanobind_add_stub(
+  _frayedends_impl_stub
+  MODULE _frayedends_impl
+  OUTPUT ${CMAKE_CURRENT_SOURCE_DIR}/src/frayedends/_frayedends_impl.pyi
+  PYTHON_PATH $<TARGET_FILE_DIR:_frayedends_impl>
+  DEPENDS _frayedends_impl
 )
 
 # Install directive for scikit-build-core
