@@ -50,9 +50,17 @@ class PySCFInterface:
         **kwargs,
     ):
         if not HAS_PYSCF:
-            raise ImportError("{}\nPySCFINterface: pyscf not installed; pip install pyscf".format(str(HAS_PYSCF)))
+            raise ImportError(
+                "{}\nPySCFINterface: pyscf not installed; pip install pyscf".format(
+                    str(HAS_PYSCF)
+                )
+            )
         if not HAS_TEQUILA:
-            raise ImportError("{}\nTequila not installed; pip install tequila".format(str(HAS_TEQUILA)))
+            raise ImportError(
+                "{}\nTequila not installed; pip install tequila".format(
+                    str(HAS_TEQUILA)
+                )
+            )
         if not TQ_PYSCF_INTERFACE_WORKING:
             raise Exception("tq-pyscf interface broken :-(")
 
@@ -61,12 +69,16 @@ class PySCFInterface:
             if "ordering" in kwargs:
                 ordering = kwargs["ordering"]
                 kwargs.pop("ordering")
-            two_body_integrals = tq.quantumchemistry.NBodyTensor(two_body_integrals, ordering=ordering)
+            two_body_integrals = tq.quantumchemistry.NBodyTensor(
+                two_body_integrals, ordering=ordering
+            )
 
         two_body_integrals.reorder(to="chem")
 
         if n_electrons is None and geometry is None:
-            raise Exception("Please provide either a number of electrons or a geometry.")
+            raise Exception(
+                "Please provide either a number of electrons or a geometry."
+            )
         elif geometry is not None:
             mol = tq.Molecule(
                 geometry=geometry,
@@ -76,14 +88,18 @@ class PySCFInterface:
                 *args,
                 **kwargs,
             )
-            self.tqmol = tq.quantumchemistry.QuantumChemistryPySCF.from_tequila(molecule=mol)
+            self.tqmol = tq.quantumchemistry.QuantumChemistryPySCF.from_tequila(
+                molecule=mol
+            )
             self.n_electrons = self.tqmol.n_electrons
             self.n_orbitals = self.tqmol.n_orbitals
-            self.constant_term, self.one_body_integrals, self.two_body_integrals = self.tqmol.get_integrals(
-                ordering="chem"
+            self.constant_term, self.one_body_integrals, self.two_body_integrals = (
+                self.tqmol.get_integrals(ordering="chem")
             )
         else:
-            self.n_electrons = n_electrons  # needs to be adapted to allow for frozen core calculations
+            self.n_electrons = (
+                n_electrons  # needs to be adapted to allow for frozen core calculations
+            )
             self.n_orbitals = one_body_integrals.shape[0]
             self.one_body_integrals = one_body_integrals
             self.two_body_integrals = two_body_integrals
@@ -91,10 +107,14 @@ class PySCFInterface:
 
     def compute_energy(self, method: str, *args, **kwargs):
         if "fci" not in method and self.tqmol is None:
-            raise Exception("For cisd, mp2 or ccsd you need to provide a molecular geometry.")
+            raise Exception(
+                "For cisd, mp2 or ccsd you need to provide a molecular geometry."
+            )
         return self.tqmol.compute_energy(method=method, *args, **kwargs)
 
-    def compute_rdms(self, method="fci", return_energy=False, *args, **kwargs):
+    def compute_rdms(
+        self, method="fci", return_energy=False, use_hcb=False, *args, **kwargs
+    ):
         method = method.lower()
         if "fci" in method:
             from pyscf import fci
@@ -126,11 +146,20 @@ class PySCFInterface:
                 if len(fcivec) == self.n_orbitals:
                     fcivec = fcivec[0]
             else:
-                energy, fcivec = solver.kernel(h1, h2.elems, self.n_orbitals, self.n_electrons)
+                energy, fcivec = solver.kernel(
+                    h1, h2.elems, self.n_orbitals, self.n_electrons
+                )
 
             energy = energy + c
-            rdm1, rdm2 = solver.make_rdm12(fcivec, self.n_orbitals, self.n_electrons)
-            rdm2 = numpy.swapaxes(rdm2, 1, 2)
+            if use_hcb:
+                rdm1, rdm2 = self.get_rdms_hcb_from_fci(
+                    self.n_orbitals, self.n_electrons, fcivec
+                )
+            else:
+                rdm1, rdm2 = solver.make_rdm12(
+                    fcivec, self.n_orbitals, self.n_electrons
+                )
+                rdm2 = numpy.swapaxes(rdm2, 1, 2)
         elif "ci" in method:
             from pyscf import ci
 
@@ -162,8 +191,47 @@ class PySCFInterface:
             rdm2 = mp2.make_rdm2()
             rdm2 = numpy.swapaxes(rdm2, 1, 2)
         else:
-            raise Exception(f"compute_rdms: method={method} not supported (yet)\nsupported are{SUPPORTED_RDM_METHODS}")
+            raise Exception(
+                f"compute_rdms: method={method} not supported (yet)\nsupported are{SUPPORTED_RDM_METHODS}"
+            )
 
         if return_energy:
             return rdm1, rdm2, energy
+        return rdm1, rdm2
+
+    def get_rdms_hcb_from_fci(self, n_orbitals, n_elec, wfn):
+        from pyscf import fci
+
+        # Project the FCI coefficient matrix onto paired alpha=beta configurations
+        paired_strs = fci.cistring.make_strings(range(n_orbitals), n_elec // 2)
+        coeffs = numpy.zeros(2**n_orbitals)
+        coeffs[paired_strs] = numpy.diag(wfn)
+        norm = numpy.linalg.norm(coeffs)
+        coeffs /= norm
+
+        probabilities = numpy.abs(coeffs) ** 2
+
+        # rdm1[i, j] = <b_i^ b_j>
+        rdm1 = numpy.zeros((n_orbitals, n_orbitals))
+        for i in range(n_orbitals):
+            i_occupied = (paired_strs & (2**i)) != 0
+            rdm1[i, i] = probabilities[paired_strs[i_occupied]].sum()
+            for j in range(i):
+                j_occupied = (paired_strs & (2**j)) != 0
+                j_to_i_allowed = j_occupied & ~i_occupied
+                initial_strs = paired_strs[j_to_i_allowed]
+                final_strs = initial_strs ^ (2**i) ^ (2**j)
+                rdm1[i, j] = numpy.vdot(coeffs[final_strs], coeffs[initial_strs])
+                rdm1[j, i] = rdm1[i, j]
+
+        # rdm2[i, j] = <n_i n_j>; diagonal is <n_i> because HCB occupations are 0 or 1.
+        rdm2 = numpy.zeros((n_orbitals, n_orbitals))
+        for i in range(n_orbitals):
+            rdm2[i, i] = rdm1[i, i]
+            occupied_i = ((paired_strs >> i) & 1) != 0
+            for j in range(i):
+                occupied_j = ((paired_strs >> j) & 1) != 0
+                rdm2[i, j] = probabilities[paired_strs[occupied_i & occupied_j]].sum()
+                rdm2[j, i] = rdm2[i, j]
+
         return rdm1, rdm2

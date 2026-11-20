@@ -3,14 +3,18 @@ from tequila.quantumchemistry import NBodyTensor
 
 from ._frayedends_impl import Optimization2D as OptInterface2D
 from ._frayedends_impl import Optimization3D as OptInterface3D
-from ._frayedends_impl import Optimization_open_shell_2D as OptInterface_open_shell_2D
-from ._frayedends_impl import Optimization_open_shell_3D as OptInterface_open_shell_3D
+from ._frayedends_impl import \
+    Optimization_open_shell_2D as OptInterface_open_shell_2D
+from ._frayedends_impl import \
+    Optimization_open_shell_3D as OptInterface_open_shell_3D
 from ._frayedends_impl import SavedFct2D, SavedFct3D
 from .madworld import MadWorld, redirect_output
 
 
 def transform_rdms(TransformationMatrix, rdm1, rdm2):
-    new_rdm1 = np.dot(np.dot(TransformationMatrix.transpose(), rdm1), TransformationMatrix)
+    new_rdm1 = np.dot(
+        np.dot(TransformationMatrix.transpose(), rdm1), TransformationMatrix
+    )
     n = rdm2.shape[0]
 
     temp1 = np.zeros(shape=(n, n, n, n))
@@ -102,12 +106,19 @@ class OrbitalRefinement:
             )  # after each refinement iteration the orbitals are orthonormalized using this method
 
     def override_numerical_parameters(
-        self, truncation_tol=1e-6, coulomb_lo=0.001, coulomb_eps=1e-6, BSH_lo=0.001, BSH_eps=1e-6
+        self,
+        truncation_tol=1e-6,
+        coulomb_lo=0.001,
+        coulomb_eps=1e-6,
+        BSH_lo=0.001,
+        BSH_eps=1e-6,
     ):
         # truncation_tol: truncation tolerance for MRA representation of orbitals
         # coulomb_lo and coulomb_eps govern the accuracy of the representation of the Coulomb kernel
         # BSH_lo and BSH_eps govern the accuracy of the representation of the BSH kernel
-        self.impl.override_numerical_parameters(truncation_tol, coulomb_lo, coulomb_eps, BSH_lo, BSH_eps)
+        self.impl.override_numerical_parameters(
+            truncation_tol, coulomb_lo, coulomb_eps, BSH_lo, BSH_eps
+        )
 
     def get_numerical_parameters(self):
         params = self.impl.get_numerical_parameters()
@@ -181,7 +192,9 @@ class OrbitalRefinement:
             frozen_core_orbs = orbitals[0]
             active_orbs = orbitals[1]
 
-        if (len(active_orbs) != np.shape(rdm1)[0]) or (len(active_orbs) != np.shape(rdm2)[0]):
+        if (len(active_orbs) != np.shape(rdm1)[0]) or (
+            len(active_orbs) != np.shape(rdm2)[0]
+        ):
             raise ValueError(
                 f"Number of active orbitals ({len(active_orbs)}) does not match the rdms dimensions ({np.shape(rdm1)} and {np.shape(rdm2)})."
             )
@@ -191,13 +204,23 @@ class OrbitalRefinement:
         if self.use_hcb:
             self.impl.give_rdm_hcb_and_order_orbitals(rdm1, rdm2)
             self.converged = self.impl.optimize_orbitals(
-                opt_thresh, occ_thresh, maxiter, refine_core, self.use_hcb, use_nonlinear_solver
+                opt_thresh,
+                occ_thresh,
+                maxiter,
+                refine_core,
+                self.use_hcb,
+                use_nonlinear_solver,
             )
             self.impl.restore_hcb_orbital_order()
         else:
             self.impl.give_rdm_and_rotate_orbitals(rdm1, rdm2)
             self.converged = self.impl.optimize_orbitals(
-                opt_thresh, occ_thresh, maxiter, refine_core, self.use_hcb, use_nonlinear_solver
+                opt_thresh,
+                occ_thresh,
+                maxiter,
+                refine_core,
+                self.use_hcb,
+                use_nonlinear_solver,
             )
             self.impl.rotate_orbitals_back()
 
@@ -220,7 +243,9 @@ class OrbitalRefinement:
         if self._active_orbitals is None:
             self.refine_orbitals(*args, **kwargs)
         H_eff = self.impl.get_effective_hamiltonian()
-        g = NBodyTensor(elems=H_eff[2], ordering="phys")  # todo: remove tequila here and write custom function
+        g = NBodyTensor(
+            elems=H_eff[2], ordering="phys"
+        )  # todo: remove tequila here and write custom function
         if g_ordering != "phys":
             return H_eff[0], H_eff[1], g.reorder(to=g_ordering).elems
         else:
@@ -231,75 +256,6 @@ class OrbitalRefinement:
     ):  # this is the sum of the energy of the frozen core electrons and the nuclear repulsion
         self._c = self.impl.get_c()
         return self._c
-
-    def get_rdms_hcb_from_fci(self, n_orbitals, n_elec, wfn):
-        import pyscf
-        import tequila
-        from tequila.hamiltonian.paulis import Sm, Sp
-
-        # project fci wfn onto hcb subspace
-        alpha_strs = pyscf.fci.cistring.make_strings(range(n_orbitals), n_elec // 2)
-        wfn_hcb = np.zeros(2**n_orbitals)
-        for i, alpha_str in enumerate(alpha_strs):
-            alpha_str_b = bin(alpha_str)[2:].zfill(n_orbitals)[::-1]
-            alpha_str = int(alpha_str_b, 2)
-            wfn_hcb[alpha_str] = wfn[i, i]
-        wfn_hcb /= np.linalg.norm(wfn_hcb)
-        tq_wfn = tequila.QubitWaveFunction.from_array(wfn_hcb, numbering=tequila.BitNumbering.MSB)
-
-        rdm1 = np.zeros([n_orbitals, n_orbitals])
-        for i in range(n_orbitals):
-            for j in range(i + 1):
-                qop = Sm(i) * Sp(j)
-                rdm1[i, j] = (tq_wfn.inner(qop(tq_wfn))).real
-                rdm1[j, i] = rdm1[i, j]
-
-        rdm2 = np.zeros([n_orbitals, n_orbitals])
-        for i in range(n_orbitals):
-            for j in range(i + 1):
-                n_i = Sm(i) * Sp(i)
-                n_j = Sm(j) * Sp(j)
-                qop = n_i * n_j
-                rdm2[i, j] = (tq_wfn.inner(qop(tq_wfn))).real
-                rdm2[j, i] = rdm2[i, j]
-        
-        return rdm1, rdm2
-        
-    def get_rdms_hcb_from_spa(self, edges, variables, n_orbitals, label=None):
-        values = {
-            getattr(k, "name", k): float(v)
-            for k, v in variables.items()
-        }
-
-        c = np.zeros(n_orbitals)
-        edge_id = np.full(n_orbitals, -1)
-
-        for e, edge in enumerate(edges):
-            amp = 1.0
-            for i in range(1, len(edge)):
-                angle = values[((edge[i - 1], edge[i]), "D", label)]
-                c[edge[i - 1]] = amp * np.cos(angle / 2)
-                amp *= np.sin(angle / 2)
-
-            c[edge[-1]] = amp
-            edge_id[list(edge)] = e
-
-        n = c**2
-        same_edge = (
-            (edge_id[:, None] == edge_id[None, :])
-            & (edge_id[:, None] >= 0)
-        )
-
-        # <b_i† b_j>: pair hopping within each edge
-        rdm1 = np.where(same_edge, np.outer(c, c), 0.0)
-
-        # <n_i n_j>: independent occupations between edges
-        rdm2 = np.where(same_edge, 0.0, np.outer(n, n))
-
-        # n_i² = n_i
-        np.fill_diagonal(rdm2, n)
-
-        return rdm1, rdm2
 
 
 class OrbitalRefinement_open_shell:
@@ -314,7 +270,14 @@ class OrbitalRefinement_open_shell:
     #    return self.get_orbitals(*args, **kwargs)
 
     def __init__(
-        self, madworld, Vnuc, nuc_repulsion, orthonormalization_method="symmetric", degeneracy_tol=1e-3, *args, **kwargs
+        self,
+        madworld,
+        Vnuc,
+        nuc_repulsion,
+        orthonormalization_method="symmetric",
+        degeneracy_tol=1e-3,
+        *args,
+        **kwargs,
     ):
         if madworld.dimensions == 3:
             self.dimensions = 3
@@ -331,7 +294,9 @@ class OrbitalRefinement_open_shell:
                 f"Invalid orthonormalization method '{orthonormalization_method}'. Must be 'symmetric', 'cd'/'cholesky', or 'mixed'."
             )
         elif orthonormalization_method != "symmetric":
-            self.set_orthonormalization_method(orthonormalization_method, degeneracy_tol)
+            self.set_orthonormalization_method(
+                orthonormalization_method, degeneracy_tol
+            )
 
     @redirect_output("madopt.log")
     def refine_orbitals(
@@ -365,9 +330,13 @@ class OrbitalRefinement_open_shell:
         """
 
         self.impl.give_potential_and_repulsion(self._Vnuc, self._nuclear_repulsion)
-        self.impl.give_initial_orbitals(orbitals[0], orbitals[1], orbitals[2], orbitals[3])
+        self.impl.give_initial_orbitals(
+            orbitals[0], orbitals[1], orbitals[2], orbitals[3]
+        )
         self.impl.give_rdm_and_rotate_orbitals(rdm1, rdm2)
-        converged = self.impl.optimize_orbitals(opt_thresh, occ_thresh, maxiter, refine_core, use_nonlinear_solver)
+        converged = self.impl.optimize_orbitals(
+            opt_thresh, occ_thresh, maxiter, refine_core, use_nonlinear_solver
+        )
         self.impl.rotate_orbitals_back()
         self._orbitals = self.impl.get_orbitals()
         core_orbs = self._orbitals[:2]
@@ -382,9 +351,18 @@ class OrbitalRefinement_open_shell:
         return H_eff
 
     def override_numerical_parameters(
-        self, truncation_tol=1e-6, coulomb_lo=0.001, coulomb_eps=1e-6, BSH_lo=0.001, BSH_eps=1e-6, *args, **kwargs
+        self,
+        truncation_tol=1e-6,
+        coulomb_lo=0.001,
+        coulomb_eps=1e-6,
+        BSH_lo=0.001,
+        BSH_eps=1e-6,
+        *args,
+        **kwargs,
     ):
-        self.impl.override_numerical_parameters(truncation_tol, coulomb_lo, coulomb_eps, BSH_lo, BSH_eps)
+        self.impl.override_numerical_parameters(
+            truncation_tol, coulomb_lo, coulomb_eps, BSH_lo, BSH_eps
+        )
 
     def get_numerical_parameters(self):
         params = self.impl.get_numerical_parameters()
