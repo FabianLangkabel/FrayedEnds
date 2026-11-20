@@ -98,8 +98,13 @@ class MadPNO:
 
         # if geometry is .xyz file or coordinate string
         # create a MADNESS-format molecule file
-        geometry_path = Path(geometry).expanduser()
-        if geometry_path.suffix.lower() == ".xyz":
+        geometry_path = None
+        if isinstance(geometry, (str, os.PathLike)):
+            geometry_text = os.fspath(geometry)
+            if "\n" not in geometry_text and "\r" not in geometry_text:
+                geometry_path = Path(geometry_text).expanduser()
+
+        if geometry_path is not None and geometry_path.suffix.lower() == ".xyz":
             if not geometry_path.is_file():
                 raise FileNotFoundError(f"XYZ geometry file not found: {geometry_path}")
 
@@ -107,7 +112,7 @@ class MadPNO:
             geometry, _ = xyz_mol.get_geometry_string()
             self.create_molecule_file(geometry=geometry)
             geometry = "molecule"
-        elif geometry_path.is_file():
+        elif geometry_path is not None and geometry_path.is_file():
             geometry = str(geometry_path)
         else:
             self.create_molecule_file(geometry=geometry)

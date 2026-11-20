@@ -41,8 +41,12 @@ class MolecularGeometry:
             self.set_eprec(eprec)
         if geometry is not None:
 
-            geometry_path = Path(geometry).expanduser()
-            if geometry_path.suffix.lower() == ".xyz":
+            geometry_path = None
+            if isinstance(geometry, (str, Path)):
+                geometry_text = str(geometry)
+                if "\n" not in geometry_text and "\r" not in geometry_text:
+                    geometry_path = Path(geometry_text).expanduser()
+            if geometry_path is not None and geometry_path.suffix.lower() == ".xyz":
                 if not geometry_path.is_file():
                     raise FileNotFoundError(f"XYZ geometry file not found: {geometry_path}")
                 geometry, _comment = self.read_xyz_from_file(geometry_path)
