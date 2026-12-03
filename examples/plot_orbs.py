@@ -2,7 +2,7 @@ import frayedends as fe
 import os
 import numpy as np
 
-input_dir = "/Users/timo/workspace/exc_dir/job_10223339/hexacene_pi"
+input_dir = "/hpc/gpfs2/home/u/scharfti/exc_dir/job_10219426/hexacene_pi"
 
 def load_orbitals(path, name):
     result = []
@@ -33,10 +33,13 @@ molecule = converter.get_molecular_geometry()
 
 hf_orbitals = load_orbitals(os.path.join(input_dir, "hf_nw_orbs"), "core_")
 
+
+print("older hf orbs (canon during refinement)")
 for i in range(len(hf_orbitals)):
-    world.cube_plot(f"hf_orb{i}", hf_orbitals[i], molecule, zoom=3.0)
+    world.cube_plot(f"hf_orb{i}", hf_orbitals[i], molecule, zoom=2.0)
 
 for i in range(len(nwchem_mos)):
-    world.cube_plot(f"nwchem_orb{i}", nwchem_mos[i], molecule, zoom=3.0)
+    world.cube_plot(f"nwchem_orb{i}", nwchem_mos[i], molecule, zoom=2.0)
+
 
 fe.cleanup(globals())

@@ -89,7 +89,7 @@ refine_opt_thresh = 1.0e-3  # convergence threshold of the orbital refinement (l
 refine_occ_thresh = 1.0e-3  # orbitals with smaller occupation are not refined
 
 output_dir = "hexacene_pi"
-
+input_dir = "/hpc/gpfs2/home/u/scharfti/exc_dir/job_10219426/hexacene_pi"
 
 def save_orbitals(path, core, active):
     os.makedirs(path, exist_ok=True)
@@ -105,9 +105,7 @@ world = fe.MadWorld(ndims=3, L=box_size, k=wavelet_order, thresh=madness_thresh,
 # ---------------------------------------------------------------------------
 # 1. NWChem SCF
 # ---------------------------------------------------------------------------
-nwchem_prefix = fe.run_nwchem(
-    geometry, basis=basis, name="hexacene", workdir=os.path.join(output_dir, "nwchem"), nwchem_command=nwchem_command
-)
+nwchem_prefix = os.path.join(input_dir, "nwchem/hexacene")
 
 converter = fe.NWChem_Converter(world)
 converter.read_nwchem_file(nwchem_prefix)
@@ -121,7 +119,7 @@ del converter  # holds a second copy of all AOs and MOs
 occupied_indices = [i for i, occ in enumerate(nwchem_occupancies) if occ > 0.0]
 virtual_indices = [i for i, occ in enumerate(nwchem_occupancies) if occ == 0.0]
 print(f"NWChem: {len(occupied_indices)} occupied and {len(virtual_indices)} virtual orbitals")
-
+print("\nHF with new localization\n")
 # ---------------------------------------------------------------------------
 # 2. MRA Hartree-Fock, started from the occupied NWChem orbitals
 # ---------------------------------------------------------------------------
@@ -132,6 +130,7 @@ hf = fe.HartreeFock(
     initial_orbital_energies=nwchem_energies[occupied_indices],
     econv=hf_econv,
     maxiter=hf_maxiter,
+    localize="new"
 )
 hf_energy = hf.solve(redirect_filename=os.path.join(output_dir, "hartree_fock.log"))
 hf_orbitals = hf.get_orbitals()
