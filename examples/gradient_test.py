@@ -99,7 +99,7 @@ def orb_ref(world, distance):
     return orbitals, energy, angle, rdm1, rdm2, d_rdm1, d_rdm2, d2_rdm1, d2_rdm2, lagrange
     
 
-def test_h2_coupled_implicit_response_along_bond(world, distance):
+def test_h2_coupled_implicit_response_along_bond_x2(world, distance):
     geometry = fe.MolecularGeometry(f"H 0 0 {-distance/2.0}\nH 0 0 {distance/2.0}", units="bohr")
     integrals = fe.Integrals(world)
 
@@ -169,32 +169,80 @@ def test_h2_coupled_implicit_response_along_bond(world, distance):
         for j in range(len(orbitals)):
             d_O2 += 2 * rdm1[i, j] * olap_x2[i, j]
 
-    '''
-    dR2_E = 0.0
-    d2_V = geometry.molecular_potential_second_derivative(world, 1, 2, 2) #plot this
-    a_orbs_d2_V_a_orbs = integrals.compute_potential_integrals(orbitals, d2_V)
-    for i in range(len(orbitals)):
-        for j in range(len(orbitals)):
-            dR2_E += rdm1[i, j] * a_orbs_d2_V_a_orbs[i, j]
-    dR2_c = geometry.nuclear_repulsion_second_derivative(1, 1, 2, 2)
 
-    d_V = geometry.molecular_potential_derivative(world, 1, 2)
+    return energy, O_x_2, d_O1, d_O2
+
+def test_h2_hessian(world, distance):
+    geometry = fe.MolecularGeometry(f"H 0 0 {-distance/2.0}\nH 0 0 {distance/2.0}", units="bohr")
+    integrals = fe.Integrals(world)
+
+    lmd = 0.001
+    orbitals2, energy, angle2, rdm1, rdm2, d_rdm1, d_rdm2, d2_rdm1, d2_rdm2, lagrange = orb_ref(world, distance+lmd)
+    orbitals, energy, angle, rdm1, rdm2, d_rdm1, d_rdm2, d2_rdm1, d2_rdm2, lagrange = orb_ref(world, distance)
+
+    orb0_l = [orbitals2[0], orbitals[0]]
+    orb1_l = [orbitals2[1], orbitals[1]]
+
+    orb0_l = integrals.transform(orb0_l, np.array([[1.0/lmd, -1.0/lmd], [-1.0/lmd, 1.0/lmd]]))
+    orb1_l = integrals.transform(orb1_l, np.array([[1.0/lmd, -1.0/lmd], [-1.0/lmd, 1.0/lmd]]))
+
+    fd_orbs = [orb0_l[0], orb1_l[0]]
+
+    grad = geometry.compute_dR_dE(world, rdm1, orbitals)[1][2]
+    
+    gradients = fe.Gradients(world)
+        
+    response = gradients.solve_h2( #use nonlinsol?
+        orbitals,
+        rdm1,
+        rdm2,
+        lagrange,
+        geometry,
+        d_rdm1,
+        d_rdm2,
+        d2_rdm1,
+        d2_rdm2,
+        max_iterations=10
+    )
+    
+    olap = integrals.compute_overlap_integrals(orbitals, response.orbital_derivatives)
+    print("as overlap:\n", olap)
+
+    ola4 = integrals.compute_overlap_integrals(orbitals, fd_orbs)
+    print("as overlap (fd):\n", ola4)
+
+    olap2 = integrals.compute_overlap_integrals(response.orbital_derivatives, response.orbital_derivatives)
+    print("overlap/ norm:\n", olap2)
+
+    olap3 = integrals.compute_overlap_integrals(fd_orbs, fd_orbs)
+    print("fd overlap:\n", olap3)
+
+
+    # use H(1z,1z) = -H(1z,0z)
+    # d^2V/dR_1zdR_0z = 0
+    # => H(1z,0z) = d(dE/dR_0z)/dz * dz/dR_1z + \sum_i <d(dE/dR_0z)/dphi_i, dphi_i/dR_1z> + d^2c/dR_1zdR_0z
+    dR2_c = geometry.nuclear_repulsion_second_derivative(0, 1, 2, 2)
+
+    d_V = geometry.molecular_potential_derivative(world, 0, 2)
     a_orbs_d_V_a_orbs = integrals.compute_potential_integrals(orbitals, d_V)
+    print("a_orbs_d_V_a_orbs:\n", a_orbs_d_V_a_orbs)
+    print("parameter derivative:", response.parameter_derivative)
+    print("drm1:\n", d_rdm1)
     fd_par_deriv = (angle2 - angle) / lmd
     print("fd comp par deriv:", fd_par_deriv - response.parameter_derivative)
     dzdR_E = 0.0
     for i in range(len(orbitals)):
         for j in range(len(orbitals)):
-            dzdR_E +=  d_rdm1[i, j] * a_orbs_d_V_a_orbs[i, j] * fd_par_deriv
+            dzdR_E +=  d_rdm1[i, j] * a_orbs_d_V_a_orbs[i, j] * response.parameter_derivative
 
-    world.line_plot("d2_V", d2_V, axis="z", datapoints=5001)
     world.line_plot("d_V", d_V, axis="z", datapoints=5001)
 
-    whatever = integrals.compute_overlap_integrals(response.dRdphi_E, fd_orbs)
+    dR_V_orbs = integrals.multiply(orbitals, d_V)
+    dR_orbs_dR_V_orbs = integrals.compute_overlap_integrals(response.orbital_derivatives, dR_V_orbs)
     dphidR_E = 0.0
     for i in range(len(orbitals)):
         for j in range(len(orbitals)):
-            dphidR_E += 2 *rdm1[i, j] * whatever[i, j]
+            dphidR_E += 2 *rdm1[i, j] * dR_orbs_dR_V_orbs[i, j]
 
     
     cons_check = 0.0
@@ -206,11 +254,10 @@ def test_h2_coupled_implicit_response_along_bond(world, distance):
             cons_check += rdm1[i, j] * adads[i, j]
     cons_check += geometry.nuclear_repulsion_derivative(1, 2)
     print("consistency check:", cons_check)
-    '''
 
-    return energy, O_x_2, d_O1, d_O2
-
-
+    
+    grad = geometry.compute_dR_dE(world, rdm1, orbitals)[1][2]
+    return energy, grad, dzdR_E, dphidR_E, dR2_c
 
 world = fe.MadWorld(ndims=3, L=15.0, k=5, thresh=1e-4)
 E_list=[]
@@ -218,20 +265,21 @@ grad_E_list=[]
 hess_E_list=[]
 O_list=[]
 d_O_list=[]
-distance_list = [1.0+0.1*i for i in range(1)]
+distance_list = [1.0+0.1*i for i in range(10)]
 for distance in distance_list:
-    E, O_x_2, d_O1, d_O2 = test_h2_coupled_implicit_response_along_bond(world, distance)
+    #E, O_x_2, d_O1, d_O2 = test_h2_coupled_implicit_response_along_bond_x2(world, distance)
+    E, grad, dzdR_E, dphidR_E, dR2_c = test_h2_hessian(world, distance)
     E_list.append(E)
-    #grad_E_list.append(grad)
-    #hess_E_list.append([dR2_E, dzdR_E, dphidR_E, dR2_c])
-    O_list.append(O_x_2)
-    d_O_list.append([d_O1, d_O2])
+    grad_E_list.append(grad)
+    hess_E_list.append([dzdR_E, dphidR_E, dR2_c])
+    #O_list.append(O_x_2)
+    #d_O_list.append([d_O1, d_O2])
 
 print("right dzdR_E")
 print("distance:", distance_list)
 print("energies:", E_list)
-#print("gradients:", grad_E_list)
-#print("hessians:", hess_E_list)
-print("x^2 expectation values:", O_list)
-print("x^2 expectation value derivatives:", d_O_list)
+print("gradients:", grad_E_list)
+print("hessians:", hess_E_list)
+#print("x^2 expectation values:", O_list)
+#print("x^2 expectation value derivatives:", d_O_list)
 fe.cleanup(globals())
