@@ -65,10 +65,12 @@ print(f"dominant CIS-Orbital: {i_max}  with s_tilde = {s_tilde[i_max]:.4f}"
 phi_x = integrals.transform(hf_orbs, eigvecs)
 cis_orbs = integrals.transform(cis_orbs_original, eigvecs / s_tilde)
 
-print("Overlap of CIS orbitals to HF orbitals:\n", np.round(integrals.compute_overlap_integrals(hf_orbs, cis_orbs), 4))
+cis_dominant = cis_orbs[i_max]
+
+print("Overlap of transformed CIS orbitals to HF orbitals:\n", np.round(integrals.compute_overlap_integrals(hf_orbs, [cis_dominant]), 4))
 
 # ground state orbitals
-orbitals = hf_orbs + cis_orbs
+orbitals = hf_orbs + [cis_dominant]
 
 print("Overlap GS basis:\n", np.round(integrals.compute_overlap_integrals(orbitals), 4))
 
@@ -85,32 +87,32 @@ T = integrals.compute_kinetic_integrals(orbitals)
 V = integrals.compute_potential_integrals(orbitals, Vnuc)
 h1 = T + V
 
-e_roots, fcivecs = fci.direct_spin0.kernel(h1, G, n_orbitals, n_elec, nroots=2)
+cisolver = fci.direct_spin1.FCI()
+cisolver = fci.addons.fix_spin_(cisolver, shift=1.0, ss=0)
+e_roots, fcivecs = cisolver.kernel(h1, G, n_orbitals, n_elec, nroots=2)
 fci_energy_0 = e_roots[0] + nuclear_repulsion_energy
 fci_energy_1 = e_roots[1] + nuclear_repulsion_energy
 
-mol = sun.Molecule(geometry=geometry, one_body_integrals=T + V, two_body_integrals=G, nuclear_repulsion=nuclear_repulsion_energy)
-
+mol = sun.Molecule(geometry=geometry, one_body_integrals=T + V, two_body_integrals=G, nuclear_repulsion=nuclear_repulsion_energy, transformation="ReorderedJordanWigner")
+H_gs = mol.make_hamiltonian()
 
 # ----------- SPA ground state with symmetric orthonormalized orbital set for projection -----------
 print("\n=============== SPA Calculation GS ===============\n")
 
-U = mol.make_ansatz(name="spa", edges=[(0, 2), (1, 3)]) # edges, left and right
+U = mol.make_ansatz(name="spa", edges=[(0,), (1, 2)]) # edges, left and right
 
-guess = np.zeros((4, 4))
+guess = np.zeros((3, 3))
 
 # Initial guess for SPA ground state: first edge bonding, second edge antibonding
 # -> localizing electrons on left and right side of molecule
-guess[0] = [1,  1, 0,  0]    # occupied left
-guess[1] = [1, -1, 0,  0]    # occupied right
-guess[2] = [0,  0, 1,  1]    # CIS orbital 0
-guess[3] = [0,  0, 1, -1]    # CIS orbital 1
+guess[0] = [1,  1, 0]    # occupied left
+guess[1] = [1, -1, 0]    # occupied right
+guess[2] = [0,  0, 1]    # CIS orbital 0
 
 opt = sun.optimize_orbitals(molecule=mol, circuit=U, initial_guess=guess.T, silent=True)
 mol = opt.molecule
 H_gs = mol.make_hamiltonian()
 print("SPA (optimized Orbitals):", opt.energy)
-
 
 C = opt.molecule.integral_manager.orbital_coefficients
 opt_orbitals = integrals.transform(orbitals, C)
@@ -120,10 +122,12 @@ E = tq.ExpectationValue(U=U, H=H_gs)
 result_gs = tq.minimize(E, silent=True)
 circuit_gs = tq.simulate(U, result_gs.variables)
 
-print("--------------- SPA + UR/UC:  GS -----------------")
+spa_energy_0 = result_gs.energy
+
+print("------------------ SPA:  GS --------------------")
 print(f"FCI Ground state: {fci_energy_0}")
-print(f"SPA+ GS energy: {result_gs.energy}")
-print("SPA/FCI error: {:+2.5f}".format(result_gs.energy - fci_energy_0))
+print(f"SPA GS energy: {spa_energy_0}")
+print("SPA/FCI error: {:+2.5f}".format(spa_energy_0 - fci_energy_0))
 print(result_gs.variables)
 # print(f"Ground State Circuit: {circuit_gs}")
 
@@ -132,7 +136,7 @@ gs_circuit = U.map_variables(result_gs.variables)
 tq.circuit.export_to(gs_circuit, filename="gs_circuit.pdf")
 
 # ----------------- SPA excited state ---------------------
-ex_orbitals = [phi_x[i_max], cis_orbs[i_max], phi_x[i_min], cis_orbs[i_min]]
+ex_orbitals = [phi_x[i_max], cis_dominant, phi_x[i_min]]
 
 print("Overlap ES basis:\n", np.round(integrals.compute_overlap_integrals(ex_orbitals), 4))
 
@@ -150,7 +154,7 @@ print("\n=============== SPA Calculation ES ===============\n")
 circuit_list = [gs_circuit]
 constants = [5.0]
 
-U_ex = mol.make_ansatz(name="spa", edges=[(0, 1), (2, 3)]) # 0: phi_x[1], 1: cis_x[1], 2: phi_x[0], 3: unocc[0], 4: unocc[1]
+U_ex = mol.make_ansatz(name="spa", edges=[(0, 1), (2,)]) # 0: phi_x[1], 1: cis_x[1], 2: phi_x[0]
 
 ti = fe.TequilaInterface(mol=mol)
 E = ti.vqd_projection_method(
@@ -162,19 +166,16 @@ E = ti.vqd_projection_method(
 result_ex = tq.minimize(E, silent=True)
 circuit_ex = tq.simulate(U_ex + rotation, result_ex.variables)
 
-print("--------------- SPA without UR:  ES -----------------")
+print("------------------ SPA without UR:  ES ------------------")
 print(f"FCI Singlet excited state energy: {fci_energy_1}")
 print(f"SPA Singlet excited state energy: {result_ex.energy}")
 print("SPA/FCI error: {:+2.5f}".format(result_ex.energy - fci_energy_1))
 print(result_ex.variables)
 print(f"Excited State Circuit: {circuit_ex}")
-print("Simulated Excited State Circuit: ", tq.simulate(U_ex, result_ex.variables))
+print("Simulated Excited State Circuit in ES basis: ", tq.simulate(U_ex, result_ex.variables))
 
-ER0  = tq.Variable("ER0")
-
-UR_ex = mol.UR(0, 1, (ER0 + 0.5) * pi)
-UR_ex += mol.UR(1, 2, tq.Variable("R12") * pi)   
-UR_ex += mol.UR(0, 3, tq.Variable("R03") * pi)        
+UR_ex = mol.UR(0, 1, (1.5) * pi)
+UR_ex += mol.UR(1, 2, tq.Variable("R12") * pi)      
 
 E = ti.vqd_projection_method(
     H=H_gs,  # use ground state Hamiltonian and rotate the circuit into the different basis
@@ -184,16 +185,19 @@ E = ti.vqd_projection_method(
 )
 result_ex = tq.minimize(E, silent=True)
 circuit_ex = tq.simulate(U_ex + UR_ex + rotation, result_ex.variables)
-print("--------------- SPA + UR:  ES -----------------")
+
+spa_energy_1 = result_ex.energy 
+
+print("------------------ SPA + UR:  ES ------------------")
 print(f"FCI Singlet excited state energy: {fci_energy_1}")
-print(f"SPA Singlet excited state energy: {result_ex.energy}")
-print("SPA/FCI error: {:+2.5f}".format(result_ex.energy - fci_energy_1))
+print(f"SPA Singlet excited state energy: {spa_energy_1}")
+print("SPA/FCI error: {:+2.5f}".format(spa_energy_1 - fci_energy_1))
 print(result_ex.variables)
 print(f"Excited State Circuit: {circuit_ex}")
 
 ex_circuit = (U_ex + UR_ex + rotation).map_variables(result_ex.variables)
 
-print("Simulated Excited State Circuit: ", tq.simulate(U_ex + UR_ex, result_ex.variables))
+print("Simulated Excited State Circuit in ES basis: ", tq.simulate(U_ex + UR_ex, result_ex.variables))
 
 tq.circuit.export_to(ex_circuit, filename="ex_circuit.pdf")
 
