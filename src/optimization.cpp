@@ -894,12 +894,9 @@ Optimization<NDIM>::get_all_active_orbital_updates_hcb(std::vector<int> orbital_
             BSHOperator<NDIM>(*(madness_process.world), sqrt(-en), num_params.BSH_lo, num_params.BSH_eps);
         Function<double, NDIM> r = active_orbs[i] + 2.0 * bsh_op(AllOrbitalUpdates[idx]); // the residual
         double err = r.norm2();
-        std::cout << "Error of active space orbital " << i << ": " << err << std::endl;
         if (err > highest_as_error) {
             highest_as_error = err;
         }
-        // std::cout << "AllOrbitalUpdates[idx]: " << AllOrbitalUpdates[idx] << std::endl;
-        // std::cout << "r: " << r << std::endl;
         AllOrbitalUpdates[idx] = r;
     }
     auto t6 = std::chrono::high_resolution_clock::now();

@@ -24,25 +24,8 @@ def solve(world, geometry, n_active, n_core, method="spa", maxiter=10):
 
     current_energy = 0.0
     for iteration in range(maxiter):
-        molecule = sun.Molecule(
-            geometry=geometry,
-            one_body_integrals=h1,
-            two_body_integrals=g2,
-            constant_term=c,
-            frozen_core=False,
-            n_electrons=n_active_electrons,
-        )
-        initial_guess = np.eye(molecule.n_orbitals)
-        opt = sun.SPAFP.run_spa(
-            mol=molecule,
-            edges=edges,
-            grouping=edges,
-            initial_guess=initial_guess,
-        )
-        active = integrals.transform(active, opt.mo_coeff)
 
         if method == "fci":
-            c, h1, g2 = opt.molecule.get_integrals(ordering="chem")
             solver = fe.PySCFInterface(
                 one_body_integrals=h1,
                 two_body_integrals=g2,
@@ -54,6 +37,22 @@ def solve(world, geometry, n_active, n_core, method="spa", maxiter=10):
                 method="fci", return_energy=True, use_hcb=True
             )
         elif method == "spa":
+            molecule = sun.Molecule(
+                geometry=geometry,
+                one_body_integrals=h1,
+                two_body_integrals=g2,
+                constant_term=c,
+                frozen_core=False,
+                n_electrons=n_active_electrons,
+            )
+            initial_guess = np.eye(molecule.n_orbitals)
+            opt = sun.SPAFP.run_spa(
+                mol=molecule,
+                edges=edges,
+                grouping=edges,
+                initial_guess=initial_guess,
+            )
+            active = integrals.transform(active, opt.mo_coeff)
             angles, energy = sun.SPAFP.spa_solve_graph(opt.molecule, edges)
             rdm1, rdm2 = sun.SPAFP.spa_rdms_bosonic(edges, angles, molecule.n_orbitals)
         else:
@@ -94,7 +93,7 @@ if __name__ == "__main__":
     # `solve`` builds effective integrals instead and also refines active orbital
 
     # geometry can be given as an XYZ-format string or as a path to an XYZ file
-    # many_body_method can be 'spa' or 'fci'
+    # many_body_method can be 'spa', 'fci', 'cisd' or 'ccsd'
 
     world = fe.MadWorld(ndims=3, thresh=1.0e-4)
 

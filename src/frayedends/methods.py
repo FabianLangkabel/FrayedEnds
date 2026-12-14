@@ -51,9 +51,9 @@ def optimize_basis_3D(
     if hasattr(orbitals, "lower"):
         orbitals = orbitals.lower()
 
-    if use_hcb and many_body_method not in {"spa", "fci"}:
+    if use_hcb and many_body_method not in {"spa", "fci", "cisd", "ccsd"}:
         raise ValueError(
-            f"use_hcb=True is only supported with many_body_method='spa' or 'fci'; got {many_body_method}."
+            f"use_hcb=True is only supported with many_body_method in ['spa', 'fci', 'cisd', 'ccsd']; got {many_body_method}."
         )
 
     molgeom = None
@@ -132,7 +132,7 @@ def optimize_basis_3D(
         h1 = T + V
         G = integrals.compute_two_body_integrals(orbitals, ordering="chem")
 
-        if use_hcb or many_body_method == "spa":
+        if many_body_method == "spa":
             mol = sun.Molecule(
                 geometry=geometry,
                 one_body_integrals=h1,
