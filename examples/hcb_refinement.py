@@ -18,13 +18,10 @@ def solve(world, geometry, n_active, n_core, method="spa", maxiter=10):
     orbitals = integrals.orthonormalize(orbitals=orbitals)
     core = orbitals[:n_core]
     active = orbitals[n_core:]
-    c, h1, g2 = integrals.compute_effective_hamiltonian(
-        core, active, vnuc, nuclear_repulsion, g_ordering="chem"
-    )
+    c, h1, g2 = integrals.compute_effective_hamiltonian(core, active, vnuc, nuclear_repulsion, g_ordering="chem")
 
     current_energy = 0.0
     for iteration in range(maxiter):
-
         if method == "fci":
             solver = fe.PySCFInterface(
                 one_body_integrals=h1,
@@ -33,9 +30,7 @@ def solve(world, geometry, n_active, n_core, method="spa", maxiter=10):
                 frozen_core=False,
                 n_electrons=n_active_electrons,
             )
-            rdm1, rdm2, energy = solver.compute_rdms(
-                method="fci", return_energy=True, use_hcb=True
-            )
+            rdm1, rdm2, energy = solver.compute_rdms(method="fci", return_energy=True, use_hcb=True)
         elif method == "spa":
             molecule = sun.Molecule(
                 geometry=geometry,
@@ -63,7 +58,9 @@ def solve(world, geometry, n_active, n_core, method="spa", maxiter=10):
             break
         current_energy = energy
 
-        refinement = fe.OrbitalRefinement(world, vnuc, nuclear_repulsion, use_hcb=True, orthonormalization_method="mixed", degeneracy_tol=5e-4)
+        refinement = fe.OrbitalRefinement(
+            world, vnuc, nuclear_repulsion, use_hcb=True, orthonormalization_method="mixed", degeneracy_tol=5e-4
+        )
         if n_core:
             core, active = refinement.get_orbitals(
                 orbitals=[core, active],
@@ -81,9 +78,7 @@ def solve(world, geometry, n_active, n_core, method="spa", maxiter=10):
                 occ_thresh=0.001,
             )
 
-        c, h1, g2 = integrals.compute_effective_hamiltonian(
-            core, active, vnuc, nuclear_repulsion, g_ordering="chem"
-        )
+        c, h1, g2 = integrals.compute_effective_hamiltonian(core, active, vnuc, nuclear_repulsion, g_ordering="chem")
 
 
 if __name__ == "__main__":

@@ -43,9 +43,7 @@ def optimize_basis_3D(
     **kwargs,
 ):
     if world.dimensions != 3:
-        raise ValueError(
-            f"MadWorld dimensions need to be 3. MadWorld is initialized with {world.dimensions} dims."
-        )
+        raise ValueError(f"MadWorld dimensions need to be 3. MadWorld is initialized with {world.dimensions} dims.")
 
     many_body_method = many_body_method.lower()
     if hasattr(orbitals, "lower"):
@@ -62,9 +60,7 @@ def optimize_basis_3D(
     elif Vnuc is not None:
         c = nuclear_repulsion
         if n_electrons is None:
-            raise Exception(
-                "If you provide a potential, you need to specifiy the number of electrons (n_electrons)."
-            )
+            raise Exception("If you provide a potential, you need to specifiy the number of electrons (n_electrons).")
         if n_orbitals is None:
             n_orbitals = n_electrons  # as of right now there is no frozen core implemented for calculations with a custom potential
     else:
@@ -72,15 +68,11 @@ def optimize_basis_3D(
         c = molgeom.get_nuclear_repulsion()
         Vnuc = molgeom.get_vnuc(world)
         if n_orbitals is None:
-            n_orbitals = molgeom.n_core_electrons // 2 + (
-                molgeom.n_electrons - molgeom.n_core_electrons
-            )
+            n_orbitals = molgeom.n_core_electrons // 2 + (molgeom.n_electrons - molgeom.n_core_electrons)
 
     if orbitals is None or "pno" in orbitals:
         if geometry is None:
-            raise Exception(
-                "If you want to use PNOs, you need to provide a molecular geometry."
-            )
+            raise Exception("If you want to use PNOs, you need to provide a molecular geometry.")
         madpno = MadPNO(world, geometry, n_orbitals=n_orbitals)
         if (many_body_method == "spa" or use_hcb) and "edges" not in kwargs:
             kwargs["edges"] = madpno.get_spa_edges()
@@ -92,9 +84,7 @@ def optimize_basis_3D(
                 "If you want to use the sto-3g basis with many_body_method='spa' or use_hcb=True you need to provide edges."
             )
         if geometry is None:
-            raise Exception(
-                "If you want to use the sto-3g basis, you need to provide a molecular geometry."
-            )
+            raise Exception("If you want to use the sto-3g basis, you need to provide a molecular geometry.")
         minbas = AtomicBasisProjector(world, geometry, aobasis="sto-3g")
         orbitals = minbas.orbitals
         # test if we have frozen core: if yes, we need the HF orbitals as core orbitals
@@ -106,21 +96,15 @@ def optimize_basis_3D(
             orbitals = integrals.project_out(kernel=core, target=orbitals)
             orbitals = integrals.normalize(orbitals)
             # most likely no linear dependencies since core at CBS is different from sto-3g orbitals
-            orbitals = integrals.orthonormalize(
-                orbitals, method="rr_cholesky", rr_thresh=1.0e-5
-            )
+            orbitals = integrals.orthonormalize(orbitals, method="rr_cholesky", rr_thresh=1.0e-5)
             orbitals = core + orbitals
             # just to be save
             orbitals = integrals.normalize(orbitals)
     elif "eigen" in orbitals:
         if Vnuc is None:
-            raise Exception(
-                "If you want to use the eigensolver you need to provide a potential."
-            )
+            raise Exception("If you want to use the eigensolver you need to provide a potential.")
         eigen = Eigensolver(world, Vnuc)
-        orbitals = eigen.get_orbitals(
-            n_orbitals=n_orbitals, n_guess_orbs=n_orbitals + 5
-        )
+        orbitals = eigen.get_orbitals(n_orbitals=n_orbitals, n_guess_orbs=n_orbitals + 5)
         del eigen
 
     current = 0.0
@@ -143,12 +127,8 @@ def optimize_basis_3D(
             edges = kwargs.get("edges")
             if kwargs.get("grouping") is None:
                 grouping = kwargs.get("edges")
-            opt = sun.SPAFP.run_spa(
-                mol=mol, edges=edges, grouping=grouping, initial_guess=guess
-            )
-            _, h1, g2 = opt.molecule.get_integrals(
-                ignore_active_space=True, ordering="chem"
-            )
+            opt = sun.SPAFP.run_spa(mol=mol, edges=edges, grouping=grouping, initial_guess=guess)
+            _, h1, g2 = opt.molecule.get_integrals(ignore_active_space=True, ordering="chem")
             G = g2.elems
 
             core = orbitals[: molgeom.n_core_electrons // 2]
@@ -171,9 +151,7 @@ def optimize_basis_3D(
                     two_body_integrals=G,
                     constant_term=c,
                 )
-            rdm1, rdm2, energy = mol.compute_rdms(
-                method=many_body_method, return_energy=True, use_hcb=use_hcb
-            )
+            rdm1, rdm2, energy = mol.compute_rdms(method=many_body_method, return_energy=True, use_hcb=use_hcb)
         elif many_body_method in TEQUILA_METHODS:
             if use_hcb:
                 angles, energy = sun.SPAFP.spa_solve_graph(opt.molecule, edges)
@@ -193,9 +171,7 @@ def optimize_basis_3D(
                         two_body_integrals=G,
                         constant_term=c,
                     )
-                rdm1, rdm2, energy = mol.compute_rdms(
-                    method=many_body_method, *args, **kwargs
-                )
+                rdm1, rdm2, energy = mol.compute_rdms(method=many_body_method, *args, **kwargs)
         elif many_body_method == "dmrg":
             raise Exception("not here yet")
         elif callable(many_body_method):
@@ -283,9 +259,7 @@ def optimize_basis_2D(
     **kwargs,
 ):
     if world.dimensions != 2:
-        raise ValueError(
-            f"MadWorld dimensions need to be 2. MadWorld is initialized with {world.dimensions} dims."
-        )
+        raise ValueError(f"MadWorld dimensions need to be 2. MadWorld is initialized with {world.dimensions} dims.")
 
     many_body_method = many_body_method.lower()
     if hasattr(orbitals, "lower"):
@@ -293,13 +267,13 @@ def optimize_basis_2D(
 
     c = nuclear_repulsion
     if n_orbitals is None:
-        n_orbitals = n_electrons  # as of right now there is no frozen core implemented for calculations with a custom potential
+        n_orbitals = (
+            n_electrons  # as of right now there is no frozen core implemented for calculations with a custom potential
+        )
 
     if orbitals is None or "eigen" in orbitals:
         eigen = Eigensolver(world, Vnuc)
-        orbitals = eigen.get_orbitals(
-            n_orbitals=n_orbitals, n_guess_orbs=n_orbitals + 5
-        )
+        orbitals = eigen.get_orbitals(n_orbitals=n_orbitals, n_guess_orbs=n_orbitals + 5)
         del eigen
 
     current = 0.0
@@ -318,9 +292,7 @@ def optimize_basis_2D(
                 two_body_integrals=G,
                 constant_term=c,
             )
-            rdm1, rdm2, energy = mol.compute_rdms(
-                method=many_body_method, return_energy=True
-            )
+            rdm1, rdm2, energy = mol.compute_rdms(method=many_body_method, return_energy=True)
         elif many_body_method in TEQUILA_METHODS_2D:
             mol = TequilaInterface(
                 n_electrons=n_electrons,
@@ -328,9 +300,7 @@ def optimize_basis_2D(
                 two_body_integrals=G,
                 constant_term=c,
             )
-            rdm1, rdm2, energy = mol.compute_rdms(
-                method=many_body_method, *args, **kwargs
-            )
+            rdm1, rdm2, energy = mol.compute_rdms(method=many_body_method, *args, **kwargs)
         elif many_body_method == "dmrg":
             raise Exception("not here yet")
         elif callable(many_body_method):

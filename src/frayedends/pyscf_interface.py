@@ -204,7 +204,6 @@ class PySCFInterface:
         return rdm1, rdm2
 
     def get_rdms_hcb(self, method, wfn):
-
         def get_rdms_hcb_fci(n_orbitals, n_elec, wfn):
             from pyscf import fci
 
@@ -237,11 +236,13 @@ class PySCFInterface:
                 occupied_i = ((paired_strs >> i) & 1) != 0
                 for j in range(i):
                     occupied_j = ((paired_strs >> j) & 1) != 0
-                    rdm2[i, j] = probabilities[paired_strs[occupied_i & occupied_j]].sum()
+                    rdm2[i, j] = probabilities[
+                        paired_strs[occupied_i & occupied_j]
+                    ].sum()
                     rdm2[j, i] = rdm2[i, j]
 
             return rdm1, rdm2
-        
+
         def hcb_rdms_sparse(strs, coeffs, norb):
             c = coeffs / numpy.linalg.norm(coeffs)
 
@@ -277,7 +278,7 @@ class PySCFInterface:
                     rdm1[q, p] = value
 
             return rdm1, rdm2
-        
+
         def get_rdms_hcb_cisd(cisd):
             """HCB RDMs of the seniority-zero projection of a PySCF RCISD wavefunction.
             Projected state: c0|HF> + sum_ia c2[i,i,a,a] |pair i -> a>."""
@@ -287,15 +288,16 @@ class PySCFInterface:
             strs, coeffs = [hf], [c0]
             for i in range(nocc):
                 for a in range(nvir):
-                    strs.append(hf ^ (1 << i) | (1 << (nocc + a)))   # pair i -> a
+                    strs.append(hf ^ (1 << i) | (1 << (nocc + a)))  # pair i -> a
                     coeffs.append(c2[i, i, a, a])
-            strs = numpy.array(strs, dtype=numpy.int64); coeffs = numpy.array(coeffs)
+            strs = numpy.array(strs, dtype=numpy.int64)
+            coeffs = numpy.array(coeffs)
             order = numpy.argsort(strs)
             return hcb_rdms_sparse(strs[order], coeffs[order], nocc + nvir)
-        
-        import itertools
-        import numpy
 
+        import itertools
+
+        import numpy
 
         def _perms_with_sign(m):
             out = []
@@ -304,9 +306,9 @@ class PySCFInterface:
                 out.append((numpy.array(p, dtype=numpy.intp), (-1) ** inv))
             return out
 
-
         def _partial_matchings(n):
             """All ways to split range(n) into unordered pairs + singletons."""
+
             def rec(rem):
                 if not rem:
                     yield (), ()
@@ -315,10 +317,10 @@ class PySCFInterface:
                 for pr, sg in rec(rest):
                     yield pr, (f,) + sg
                 for k, g in enumerate(rest):
-                    for pr, sg in rec(rest[:k] + rest[k + 1:]):
+                    for pr, sg in rec(rest[:k] + rest[k + 1 :]):
                         yield ((f, g),) + pr, sg
-            return list(rec(tuple(range(n))))
 
+            return list(rec(tuple(range(n))))
 
         def paired_ccsd_coeffs(t1, t2, max_pair_exc=None, chunk=200_000):
             """<D_pair| exp(T1+T2) |HF> for all seniority-zero determinants with
@@ -340,8 +342,12 @@ class PySCFInterface:
             all_strs = [numpy.array([hf], dtype=numpy.int64)]
             all_coeffs = [numpy.ones(1)]
             for m in range(1, max_pair_exc + 1):
-                Io = numpy.array(list(itertools.combinations(range(nocc), m)), dtype=numpy.intp)
-                Av = numpy.array(list(itertools.combinations(range(nvir), m)), dtype=numpy.intp)
+                Io = numpy.array(
+                    list(itertools.combinations(range(nocc), m)), dtype=numpy.intp
+                )
+                Av = numpy.array(
+                    list(itertools.combinations(range(nvir), m)), dtype=numpy.intp
+                )
                 perms = _perms_with_sign(m)
                 matchings = _partial_matchings(2 * m)
                 pairs_rs = [(r, s) for r in range(2 * m) for s in range(r + 1, 2 * m)]
@@ -353,14 +359,19 @@ class PySCFInterface:
                 for start in range(0, n_tot, chunk):
                     idx = numpy.arange(start, min(start + chunk, n_tot))
                     iI, iA = numpy.divmod(idx, len(Av))
-                    h, p = Io[iI], Av[iA]                     # (n, m) each
-                    H = numpy.concatenate([h, h], axis=1)    # alpha arrows, then beta arrows
+                    h, p = Io[iI], Av[iA]  # (n, m) each
+                    H = numpy.concatenate(
+                        [h, h], axis=1
+                    )  # alpha arrows, then beta arrows
                     c = numpy.zeros(len(idx))
                     for pa, sa in perms:
                         for pb, sb in perms:
                             P = numpy.concatenate([p[:, pa], p[:, pb]], axis=1)
                             g1 = [t1[H[:, r], P[:, r]] for r in range(2 * m)]
-                            g2 = {(r, s): t2[H[:, r], H[:, s], P[:, r], P[:, s]] for r, s in pairs_rs}
+                            g2 = {
+                                (r, s): t2[H[:, r], H[:, s], P[:, r], P[:, s]]
+                                for r, s in pairs_rs
+                            }
                             acc = numpy.zeros(len(idx))
                             for prs, sgl in matchings:
                                 term = numpy.ones(len(idx))
@@ -377,17 +388,16 @@ class PySCFInterface:
             coeffs = numpy.concatenate(all_coeffs)
             o = numpy.argsort(strs)
             return strs[o], coeffs[o]
-        
+
         def get_rdms_hcb_ccsd(mycc, max_pair_exc=3):
             """HCB RDMs of the seniority-zero projection of a converged RCCSD ket (MO basis of the CCSD)."""
             norb = sum(mycc.t1.shape)
             strs, coeffs = paired_ccsd_coeffs(mycc.t1, mycc.t2, max_pair_exc)
             return hcb_rdms_sparse(strs, coeffs, norb)
-        
+
         if method == "fci":
             return get_rdms_hcb_fci(self.n_orbitals, self.n_electrons, wfn)
         elif method == "cisd":
             return get_rdms_hcb_cisd(wfn)
         elif method == "ccsd":
             return get_rdms_hcb_ccsd(wfn)
-

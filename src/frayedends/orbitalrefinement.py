@@ -3,18 +3,14 @@ from tequila.quantumchemistry import NBodyTensor
 
 from ._frayedends_impl import Optimization2D as OptInterface2D
 from ._frayedends_impl import Optimization3D as OptInterface3D
-from ._frayedends_impl import \
-    Optimization_open_shell_2D as OptInterface_open_shell_2D
-from ._frayedends_impl import \
-    Optimization_open_shell_3D as OptInterface_open_shell_3D
+from ._frayedends_impl import Optimization_open_shell_2D as OptInterface_open_shell_2D
+from ._frayedends_impl import Optimization_open_shell_3D as OptInterface_open_shell_3D
 from ._frayedends_impl import SavedFct2D, SavedFct3D
 from .madworld import MadWorld, redirect_output
 
 
 def transform_rdms(TransformationMatrix, rdm1, rdm2):
-    new_rdm1 = np.dot(
-        np.dot(TransformationMatrix.transpose(), rdm1), TransformationMatrix
-    )
+    new_rdm1 = np.dot(np.dot(TransformationMatrix.transpose(), rdm1), TransformationMatrix)
     n = rdm2.shape[0]
 
     temp1 = np.zeros(shape=(n, n, n, n))
@@ -116,9 +112,7 @@ class OrbitalRefinement:
         # truncation_tol: truncation tolerance for MRA representation of orbitals
         # coulomb_lo and coulomb_eps govern the accuracy of the representation of the Coulomb kernel
         # BSH_lo and BSH_eps govern the accuracy of the representation of the BSH kernel
-        self.impl.override_numerical_parameters(
-            truncation_tol, coulomb_lo, coulomb_eps, BSH_lo, BSH_eps
-        )
+        self.impl.override_numerical_parameters(truncation_tol, coulomb_lo, coulomb_eps, BSH_lo, BSH_eps)
 
     def get_numerical_parameters(self):
         params = self.impl.get_numerical_parameters()
@@ -192,9 +186,7 @@ class OrbitalRefinement:
             frozen_core_orbs = orbitals[0]
             active_orbs = orbitals[1]
 
-        if (len(active_orbs) != np.shape(rdm1)[0]) or (
-            len(active_orbs) != np.shape(rdm2)[0]
-        ):
+        if (len(active_orbs) != np.shape(rdm1)[0]) or (len(active_orbs) != np.shape(rdm2)[0]):
             raise ValueError(
                 f"Number of active orbitals ({len(active_orbs)}) does not match the rdms dimensions ({np.shape(rdm1)} and {np.shape(rdm2)})."
             )
@@ -243,9 +235,7 @@ class OrbitalRefinement:
         if self._active_orbitals is None:
             self.refine_orbitals(*args, **kwargs)
         H_eff = self.impl.get_effective_hamiltonian()
-        g = NBodyTensor(
-            elems=H_eff[2], ordering="phys"
-        )  # todo: remove tequila here and write custom function
+        g = NBodyTensor(elems=H_eff[2], ordering="phys")  # todo: remove tequila here and write custom function
         if g_ordering != "phys":
             return H_eff[0], H_eff[1], g.reorder(to=g_ordering).elems
         else:
@@ -294,9 +284,7 @@ class OrbitalRefinement_open_shell:
                 f"Invalid orthonormalization method '{orthonormalization_method}'. Must be 'symmetric', 'cd'/'cholesky', or 'mixed'."
             )
         elif orthonormalization_method != "symmetric":
-            self.set_orthonormalization_method(
-                orthonormalization_method, degeneracy_tol
-            )
+            self.set_orthonormalization_method(orthonormalization_method, degeneracy_tol)
 
     @redirect_output("madopt.log")
     def refine_orbitals(
@@ -330,13 +318,9 @@ class OrbitalRefinement_open_shell:
         """
 
         self.impl.give_potential_and_repulsion(self._Vnuc, self._nuclear_repulsion)
-        self.impl.give_initial_orbitals(
-            orbitals[0], orbitals[1], orbitals[2], orbitals[3]
-        )
+        self.impl.give_initial_orbitals(orbitals[0], orbitals[1], orbitals[2], orbitals[3])
         self.impl.give_rdm_and_rotate_orbitals(rdm1, rdm2)
-        converged = self.impl.optimize_orbitals(
-            opt_thresh, occ_thresh, maxiter, refine_core, use_nonlinear_solver
-        )
+        converged = self.impl.optimize_orbitals(opt_thresh, occ_thresh, maxiter, refine_core, use_nonlinear_solver)
         self.impl.rotate_orbitals_back()
         self._orbitals = self.impl.get_orbitals()
         core_orbs = self._orbitals[:2]
@@ -360,9 +344,7 @@ class OrbitalRefinement_open_shell:
         *args,
         **kwargs,
     ):
-        self.impl.override_numerical_parameters(
-            truncation_tol, coulomb_lo, coulomb_eps, BSH_lo, BSH_eps
-        )
+        self.impl.override_numerical_parameters(truncation_tol, coulomb_lo, coulomb_eps, BSH_lo, BSH_eps)
 
     def get_numerical_parameters(self):
         params = self.impl.get_numerical_parameters()

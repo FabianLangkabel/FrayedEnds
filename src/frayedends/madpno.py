@@ -1,8 +1,8 @@
 import glob
 import os
+from pathlib import Path
 
 import numpy
-from pathlib import Path
 
 from ._frayedends_impl import PNOInterface
 from .madworld import get_function_info, redirect_output
@@ -50,7 +50,9 @@ class MadPNO:
         """
         if self._cis_orbitals is not None:
             return self._cis_orbitals
-        raise Exception("CIS orbitals not yet computed. Call compute_cis() first and then orthonormalize_cis().")
+        raise Exception(
+            "CIS orbitals not yet computed. Call compute_cis() first and then orthonormalize_cis()."
+        )
 
     @property
     def cispd_orbitals(self):
@@ -120,7 +122,9 @@ class MadPNO:
 
         if units is None:
             if not self.silent:
-                print("Warning: No units passed with geometry, assuming units are angstrom.")
+                print(
+                    "Warning: No units passed with geometry, assuming units are angstrom."
+                )
             units = "angstrom"
         else:
             units = units.lower()
@@ -181,12 +185,18 @@ class MadPNO:
             info = get_function_info(root)
             norms = [float(x.get("norm2", 0.0)) for x in info]
             max_norm2 = max(norms)
-            best = [fct for fct, n in zip(root, norms) if numpy.isclose(n, max_norm2, rtol=rtol, atol=atol)]
+            best = [
+                fct
+                for fct, n in zip(root, norms)
+                if numpy.isclose(n, max_norm2, rtol=rtol, atol=atol)
+            ]
             filtered.append(best)
         return filtered
 
     @redirect_output("cis.log")
-    def compute_cis(self, n_excitation, dominant_contribution=False, rtol=2e-2, *args, **kwargs):
+    def compute_cis(
+        self, n_excitation, dominant_contribution=False, rtol=2e-2, *args, **kwargs
+    ):
         """
         Compute CIS X functions for excited states
         arguments:
@@ -199,12 +209,16 @@ class MadPNO:
             raise Exception("compute_orbitals() must be called before compute_cis()")
         with self.madworld.keep_function_defaults():
             self.impl.compute_cis(n_excitation)
-        self._cis_per_root = self.impl.get_cis_x_per_root()  # cis_per_root is a vector<vector<real_function_3d>>
+        self._cis_per_root = (
+            self.impl.get_cis_x_per_root()
+        )  # cis_per_root is a vector<vector<real_function_3d>>
 
         total_before = sum(len(root) for root in self._cis_per_root)
 
         if dominant_contribution:
-            self._cis_per_root = self._filter_best_contributions(self._cis_per_root, rtol)
+            self._cis_per_root = self._filter_best_contributions(
+                self._cis_per_root, rtol
+            )
             total_after = sum(len(root) for root in self._cis_per_root)
             print(f"\n \n Dominant CIS functions kept: {total_after}/{total_before}")
             for ex, root in enumerate(self._cis_per_root):
@@ -212,7 +226,9 @@ class MadPNO:
 
         cis_flat = []
         for root in self._cis_per_root:
-            cis_flat.extend(root)  # created flat cis_orbitals (vector<real_function_3d>)
+            cis_flat.extend(
+                root
+            )  # created flat cis_orbitals (vector<real_function_3d>)
 
         self._cis_orbitals = cis_flat
 
@@ -260,13 +276,17 @@ class MadPNO:
                     if (ex_id, p1) in active_pairs or (ex_id, p2) in active_pairs:
                         filtered_cispd.append(orb)
             self._cispd_orbitals = filtered_cispd
-            print(f"\nCISPD PNOs filtered: {len(filtered_cispd)}/{len(raw_cispd)} kept.")
+            print(
+                f"\nCISPD PNOs filtered: {len(filtered_cispd)}/{len(raw_cispd)} kept."
+            )
         else:
             self._cispd_orbitals = raw_cispd
 
         print("\nSelected CISPD PNOs info:")
         for info in get_function_info(self._cispd_orbitals):
-            print(f"  type={info['type']} occ={info['occ']} pair1={info['pair1']} pair2={info['pair2']}")
+            print(
+                f"  type={info['type']} occ={info['occ']} pair1={info['pair1']} pair2={info['pair2']}"
+            )
         print()
 
         self.cleanup(*args, **kwargs)
@@ -327,7 +347,9 @@ class MadPNO:
             ex_indices = None
         else:
             # orbitals were passed, split them into ground state and excited state orbitals
-            orbitals, ex_orbitals, gs_indices, ex_indices = self._split_orbitals(orbitals)
+            orbitals, ex_orbitals, gs_indices, ex_indices = self._split_orbitals(
+                orbitals
+            )
 
         # ground state orbitals (HF + MP2 PNOs)
         info = get_function_info(orbitals)
@@ -409,7 +431,11 @@ class MadPNO:
             orbitals = self.get_orbitals()
             info = get_function_info(orbitals)
             # indices of hf orbitals that are frozen and
-            occf = [k for k, x in enumerate(info) if numpy.isclose(float(x["occ"]), 2.0) and k < nfreeze]
+            occf = [
+                k
+                for k, x in enumerate(info)
+                if numpy.isclose(float(x["occ"]), 2.0) and k < nfreeze
+            ]
             # compute offset
             nof = len(occf)
             if nof == 0:
@@ -519,7 +545,9 @@ class MadPNO:
         molecule_file_str = "molecule\n"
         molecule_file_str += geometry
         molecule_file_str += "\nend"
-        molecule_file_str = os.linesep.join([s for s in molecule_file_str.splitlines() if s])
+        molecule_file_str = os.linesep.join(
+            [s for s in molecule_file_str.splitlines() if s]
+        )
         f = open(filename, "w")
         f.write(molecule_file_str)
         f.close()
