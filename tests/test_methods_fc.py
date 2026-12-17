@@ -29,9 +29,11 @@ def test_hcb_refinement():
     expected_energies = {
         "spa": -15.788,
         "fci": -15.790,
+        "ccsd": -15.790,
+        "cisd": -15.790,
     }
     world = frayedends.MadWorld(ndims=3, thresh=1.0e-4)
-    for method in ["spa", "fci"]:
+    for method in ["spa", "fci", "ccsd", "cisd"]:
         energy, orbitals, rdm1, rdm2 = frayedends.optimize_basis_3D(
             world=world,
             many_body_method="fci",
